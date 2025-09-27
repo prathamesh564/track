@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart City Transport Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f2f6fa;
+      color: #333;
+    }
+
+    header {
+      background: #2b7bd3;
+      color: white;
+      padding: 12px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    #map {
+      height: 70vh;
+      width: 100%;
+      border-radius: 10px;
+      margin: 10px auto;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .panel {
+      padding: 15px;
+      background: #fff;
+      margin: 10px;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .panel h2 {
+      margin: 0 0 10px 0;
+      font-size: 18px;
+      color: #2b7bd3;
+    }
+
+    .vehicle {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+
+    .vehicle:last-child {
+      border-bottom: none;
+    }
+
+    .badge {
+      background: #2b7bd3;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+
+    .controls {
+      margin: 10px 0;
+    }
+
+    .controls button {
+      padding: 8px 12px;
+      margin-right: 5px;
+      border: none;
+      background: #2b7bd3;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .controls button:hover {
+      background: #1f5da0;
+    }
+  </style>
+</head>
+<body>
+  <header>Smart City — Transport Live Tracker</header>
+  <div id="map"></div>
+
+  <div class="panel">
+    <h2>Vehicles</h2>
+    <div class="controls">
+      <button id="zoomAll">Zoom All</button>
+    </div>
+    <div id="vehicleList"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([12.9716, 77.5946], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const vehicles = new Map();
+    const vehicleListEl = document.getElementById('vehicleList');
+
+    function popupHtml(v){
+      return `<b>${v.type} ${v.id}</b><br/>Route: ${v.route}<br/>Speed: ${v.speed.toFixed(1)} km/h`;
+    }
+
+    function upsertVehicle(v){
+      let existing = vehicles.get(v.id);
+      if(!existing){
+        const marker = L.marker([v.lat,v.lng]).addTo(map);
+        marker.bindPopup(popupHtml(v));
+        vehicles.set(v.id,{ marker, meta:v });
+      } else {
+        existing.marker.setLatLng([v.lat,v.lng]);
+        existing.marker.getPopup().setContent(popupHtml(v));
+        existing.meta = v;
+      }
+    }
+
+    function renderList(){
+      vehicleListEl.innerHTML = '';
+      for(const v of vehicles.values()){
+        const el = document.createElement('div');
+        el.className = 'vehicle';
+        el.innerHTML = `<span>${v.meta.type} ${v.meta.id} — ${v.meta.route}</span><span class="badge">${v.meta.speed.toFixed(1)} km/h</span>`;
+        vehicleListEl.appendChild(el);
+      }
+    }
+
+    // Mock feed
+    let fleet = [];
+    function initFleet(){
+      for(let i=1;i<=6;i++){
+        fleet.push({id:`V${i}`, type:'Bus', route:`R${i}`, lat:12.9716+Math.random()*0.02, lng:77.5946+Math.random()*0.02, speed:10+Math.random()*30});
+      }
+    }
+    function moveFleet(){
+      for(const v of fleet){
+        v.lat += (Math.random()-0.5)*0.002;
+        v.lng += (Math.random()-0.5)*0.002;
+        v.speed = 10+Math.random()*30;
+      }
+    }
+
+    function update(){
+      moveFleet();
+      for(const v of fleet) upsertVehicle(v);
+      renderList();
+    }
+
+    document.getElementById('zoomAll').addEventListener('click',()=>{
+      const latlngs = Array.from(vehicles.values()).map(v=>[v.meta.lat,v.meta.lng]);
+      if(latlngs.length) map.fitBounds(latlngs,{padding:[40,40]});
+    });
+
+    initFleet();
+    update();
+    setInterval(update,3000);
+  </script>
+</body>
+</html>
